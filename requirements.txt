@@ -1,4 +1,6 @@
-streamlit
+streamlit[auth]>=1.66,<2
 pandas
 plotly
 openpyxl
+sqlalchemy>=2.0,<3
+psycopg2-binary>=2.9,<3

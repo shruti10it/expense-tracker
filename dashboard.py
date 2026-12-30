@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import hashlib
+import logging
 
 from datetime import date
 from io import BytesIO
@@ -106,17 +107,32 @@ with st.sidebar:
 # DATABASE INITIALISATION
 # =====================================
 
+logger = logging.getLogger(__name__)
+
 try:
 
     initialise_database()
 
     records = get_transactions(user_id)
 
-except Exception:
+except Exception as error:
+
+    logger.error(
+        "Database initialisation failed. Error type: %s",
+        type(error).__name__
+    )
 
     st.error(
-        "Database connection failed. "
-        "Please check PostgreSQL configuration."
+        "Database connection failed."
+    )
+
+    st.warning(
+        "The database could not be initialised. "
+        "Please check the PostgreSQL configuration."
+    )
+
+    st.info(
+        f"Error Type: {type(error).__name__}"
     )
 
     st.stop()

@@ -1,118 +1,679 @@
 import streamlit as st
+import pandas as pd
+import plotly.express as px
+import hashlib
+
+from datetime import date
+from io import BytesIO
+
+from database import (
+    initialise_database,
+    add_transaction,
+    get_transactions,
+    delete_transaction,
+    clear_transactions,
+    get_financial_summary,
+    get_category_summary,
+    get_monthly_summary,
+    set_budget,
+    get_budget
+)
+
+
+# =====================================
+# PAGE CONFIGURATION
+# =====================================
 
 st.set_page_config(
-    page_title="Expense Tracker",
+    page_title="Personal Finance Analytics",
     page_icon="💰",
     layout="wide"
 )
-import json
-import os
 
-FILE_NAME = "expenses.json"
+initialise_database()
 
-def load_expenses():
-    if os.path.exists(FILE_NAME):
-        try:
-            with open(FILE_NAME, "r") as file:
-                return json.load(file)
-        except:
-            return []
-    return []
+st.title("💰 Personal Finance Analytics Dashboard")
 
-st.title("💰 Expense Tracker Dashboard")
+st.caption(
+    "Python | SQL | Pandas | Excel | Plotly | Streamlit"
+)
 
-st.subheader("Add New Expense")
+st.info(
+    "Track income, expenses, savings, budgets "
+    "and monthly financial trends."
+)
 
-with st.form("expense_form"):
-    amount = st.number_input("Amount", min_value=0.0, step=10.0)
-    category = st.selectbox(
-        "Category",
-        ["Food", "Travel", "Shopping", "Bills", "Other"]
-    )
+
+# =====================================
+# DATA
+# =====================================
+
+records = get_transactions()
+
+df = pd.DataFrame(records)
+
+if df.empty:
+    df = pd.DataFrame(columns=[
+        "id", "date", "type", "amount",
+        "category", "description"
+    ])
+
+df["amount"] = pd.to_numeric(
+    df["amount"], errors="coerce"
+)
+
+df["date"] = pd.to_datetime(
+    df["date"], errors="coerce"
+)
+
+
+# =====================================
+# ADD TRANSACTION
+# =====================================
+
+st.header("➕ Add New Transaction")
+
+with st.form("add_transaction_form"):
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        transaction_type = st.selectbox(
+            "Transaction Type",
+            ["Expense", "Income"]
+        )
+
+        amount = st.number_input(
+            "Amount (₹)",
+            min_value=0.0,
+            step=100.0
+        )
+
+    with col2:
+        transaction_date = st.date_input(
+            "Transaction Date",
+            value=date.today()
+        )
+
+        category = st.selectbox(
+            "Category",
+            [
+                "Food", "Travel", "Shopping",
+                "Bills", "Healthcare",
+                "Education", "Entertainment",
+                "Salary", "Freelance",
+                "Business", "Investment", "Other"
+            ]
+        )
+
     description = st.text_input("Description")
 
-    add_button = st.form_submit_button("Add Expense")
-
-expenses = load_expenses()
-if add_button:
-    if amount > 0:
-        expenses.append({
-            "amount": amount,
-            "category": category,
-            "description": description
-        })
-
-        with open(FILE_NAME, "w") as file:
-            json.dump(expenses, file, indent=4)
-
-        st.success("Expense added successfully!")
-        st.rerun()
-    else:
-        st.warning("Please enter an amount greater than 0.")
-
-total = sum(expense["amount"] for expense in expenses)
-total = round(total,2)
-
-st.subheader("Expense Summary")
-
-col1, col2 = st.columns(2)
-
-col1.metric("Total Expense", f"₹{total:.2f}")
-col2.metric("Total Entries", len(expenses))
-
-st.subheader("All Expenses")
-
-if expenses:
-    st.dataframe(expenses, use_container_width=True)
-else:
-    st.info("No expenses found.")
-    
-st.subheader("Category-wise Expenses")
-
-category_totals = {}
-
-for expense in expenses:
-    category = expense["category"]
-    amount = expense["amount"]
-
-    if category in category_totals:
-        category_totals[category] += amount
-    else:
-        category_totals[category] = amount
-
-if category_totals:
-    st.bar_chart(category_totals)
-    st.subheader("Manage Expenses")
-
-if expenses:
-    expense_options = [
-        f"{index + 1}. ₹{float(expense['amount']):.2f} | "
-        f"{expense['category']} | {expense['description']}"
-        for index, expense in enumerate(expenses)
-    ]
-
-    selected_expense = st.selectbox(
-        "Select expense to delete",
-        expense_options
+    submitted = st.form_submit_button(
+        "Add Transaction"
     )
 
-    selected_index = expense_options.index(selected_expense)
+if submitted:
+    if amount <= 0:
+        st.warning("Enter an amount greater than zero.")
+    else:
+        add_transaction(
+            str(transaction_date),
+            transaction_type,
+            amount,
+            category,
+            description
+        )
 
-    delete_col, clear_col = st.columns(2)
-
-    if delete_col.button("Delete Selected Expense"):
-        expenses.pop(selected_index)
-
-        with open(FILE_NAME, "w") as file:
-            json.dump(expenses, file, indent=4)
-
-        st.success("Selected expense deleted successfully!")
+        st.success("Transaction added successfully!")
         st.rerun()
 
-    if clear_col.button("Clear All Expenses"):
-        with open(FILE_NAME, "w") as file:
-            json.dump([], file, indent=4)
 
-        st.success("All expenses cleared successfully!")
+# =====================================
+# EXCEL / CSV UPLOAD
+# =====================================
+
+st.divider()
+
+st.header("📁 Upload Excel / CSV Dataset")
+
+uploaded_file = st.file_uploader(
+    "Upload Financial Dataset",
+    type=["xlsx", "csv"]
+)
+
+st.caption(
+    "Required columns: date, type, amount, "
+    "category, description"
+)
+
+if uploaded_file is not None:
+
+    try:
+        if uploaded_file.name.lower().endswith(".csv"):
+            uploaded_df = pd.read_csv(uploaded_file)
+        else:
+            uploaded_df = pd.read_excel(uploaded_file)
+
+        uploaded_df.columns = (
+            uploaded_df.columns.astype(str)
+            .str.strip()
+            .str.lower()
+        )
+
+        required = [
+            "date", "type", "amount",
+            "category", "description"
+        ]
+
+        missing = [
+            column for column in required
+            if column not in uploaded_df.columns
+        ]
+
+        if missing:
+            st.error(
+                "Missing columns: " + ", ".join(missing)
+            )
+
+        else:
+            uploaded_df = uploaded_df[required].copy()
+
+            uploaded_df["date"] = pd.to_datetime(
+                uploaded_df["date"],
+                errors="coerce",
+                dayfirst=True
+            )
+
+            uploaded_df["amount"] = pd.to_numeric(
+                uploaded_df["amount"],
+                errors="coerce"
+            )
+
+            uploaded_df["type"] = (
+                uploaded_df["type"]
+                .astype(str)
+                .str.strip()
+                .str.title()
+            )
+
+            uploaded_df["category"] = (
+                uploaded_df["category"]
+                .fillna("Other")
+                .astype(str)
+                .str.strip()
+                .str.title()
+            )
+
+            uploaded_df["description"] = (
+                uploaded_df["description"]
+                .fillna("")
+                .astype(str)
+                .str.strip()
+            )
+
+            original_count = len(uploaded_df)
+
+            uploaded_df = uploaded_df.dropna(
+                subset=["date", "amount"]
+            )
+
+            uploaded_df = uploaded_df[
+                (uploaded_df["amount"] > 0)
+                & uploaded_df["type"].isin(
+                    ["Income", "Expense"]
+                )
+            ]
+
+            rejected = original_count - len(uploaded_df)
+
+            st.success(
+                f"{len(uploaded_df)} valid transactions found."
+            )
+
+            if rejected:
+                st.warning(
+                    f"{rejected} invalid rows excluded."
+                )
+
+            st.dataframe(
+                uploaded_df,
+                width="stretch"
+            )
+
+            if st.button("Import Transactions"):
+
+                added = 0
+                duplicates = 0
+
+                for _, row in uploaded_df.iterrows():
+
+                    transaction_date = row["date"].strftime(
+                        "%Y-%m-%d"
+                    )
+
+                    values = [
+                        transaction_date,
+                        row["type"],
+                        f"{float(row['amount']):.2f}",
+                        row["category"].casefold(),
+                        row["description"].casefold()
+                    ]
+
+                    fingerprint = hashlib.sha256(
+                        "|".join(values).encode("utf-8")
+                    ).hexdigest()
+
+                    result = add_transaction(
+                        transaction_date,
+                        row["type"],
+                        float(row["amount"]),
+                        row["category"],
+                        row["description"],
+                        fingerprint
+                    )
+
+                    if result:
+                        added += 1
+                    else:
+                        duplicates += 1
+
+                st.success(
+                    f"{added} imported, "
+                    f"{duplicates} duplicates skipped."
+                )
+
+                if added:
+                    st.rerun()
+
+    except Exception as error:
+        st.error(f"File processing error: {error}")
+
+
+# =====================================
+# FINANCIAL OVERVIEW
+# =====================================
+
+st.divider()
+
+st.header("📊 Financial Overview")
+
+summary = get_financial_summary()
+
+income = summary["income"]
+expense = summary["expense"]
+savings = income - expense
+
+savings_rate = (
+    savings / income * 100
+    if income > 0 else None
+)
+
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric(
+    "💵 Total Income",
+    f"₹{income:,.2f}"
+)
+
+col2.metric(
+    "💸 Total Expenses",
+    f"₹{expense:,.2f}"
+)
+
+col3.metric(
+    "💰 Net Savings",
+    f"₹{savings:,.2f}"
+)
+
+col4.metric(
+    "📈 Savings Rate",
+    f"{savings_rate:.1f}%"
+    if savings_rate is not None else "N/A"
+)
+
+st.metric(
+    "Total Transactions",
+    summary["transactions"]
+)
+
+
+# =====================================
+# CATEGORY ANALYSIS
+# =====================================
+
+st.divider()
+
+st.header("📊 Category-wise Expense Analysis")
+
+category_data = pd.DataFrame(
+    get_category_summary()
+)
+
+if not category_data.empty:
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        fig = px.bar(
+            category_data,
+            x="category",
+            y="total",
+            color="category",
+            title="Expenses by Category",
+            labels={
+                "total": "Amount (₹)",
+                "category": "Category"
+            }
+        )
+
+        st.plotly_chart(
+            fig,
+            width="stretch"
+        )
+
+    with col2:
+        fig = px.pie(
+            category_data,
+            names="category",
+            values="total",
+            hole=0.45,
+            title="Expense Distribution"
+        )
+
+        st.plotly_chart(
+            fig,
+            width="stretch"
+        )
+
+else:
+    st.info("No expense data available.")
+
+
+# =====================================
+# MONTHLY ANALYSIS
+# =====================================
+
+st.divider()
+
+st.header("📅 Monthly Income vs Expense Analysis")
+
+monthly_df = pd.DataFrame(
+    get_monthly_summary()
+)
+
+if not monthly_df.empty:
+
+    fig = px.bar(
+        monthly_df,
+        x="month",
+        y="total",
+        color="type",
+        barmode="group",
+        title="Monthly Financial Trends",
+        labels={
+            "month": "Month",
+            "total": "Amount (₹)"
+        }
+    )
+
+    st.plotly_chart(
+        fig,
+        width="stretch"
+    )
+
+else:
+    st.info(
+        "Add dated transactions to view monthly trends."
+    )
+
+
+# =====================================
+# BUDGET ANALYSIS
+# =====================================
+
+st.divider()
+
+st.header("🎯 Monthly Budget Tracking")
+
+current_month = date.today().strftime("%Y-%m")
+
+budget = st.number_input(
+    "Monthly Budget (₹)",
+    min_value=0.0,
+    value=float(get_budget(current_month)),
+    step=500.0
+)
+
+if st.button("Save Budget"):
+    set_budget(current_month, budget)
+    st.success("Budget saved!")
+
+monthly_expense = 0.0
+
+if not df.empty:
+    current_df = df[
+        (df["type"] == "Expense")
+        & (
+            df["date"].dt.strftime("%Y-%m")
+            == current_month
+        )
+    ]
+
+    monthly_expense = current_df["amount"].sum()
+
+st.metric(
+    "Current Month Expenses",
+    f"₹{monthly_expense:,.2f}"
+)
+
+if budget > 0:
+
+    usage = monthly_expense / budget
+
+    st.progress(min(float(usage), 1.0))
+
+    st.write(f"Budget Used: {usage * 100:.1f}%")
+
+    if usage > 1:
+        st.error("Monthly budget exceeded!")
+
+    elif usage >= 0.8:
+        st.warning("You have used at least 80% of your budget.")
+
+    else:
+        st.success("Spending is within budget.")
+
+
+# =====================================
+# AUTOMATED INSIGHTS
+# =====================================
+
+st.divider()
+
+st.header("🧠 Automated Spending Insights")
+
+if not category_data.empty and expense > 0:
+
+    top = category_data.iloc[0]
+
+    percentage = top["total"] / expense * 100
+
+    st.info(
+        f"Highest spending category: {top['category']}"
+    )
+
+    st.info(
+        f"{top['category']} contributes "
+        f"{percentage:.1f}% of expenses."
+    )
+
+    expense_count = len(
+        df[df["type"] == "Expense"]
+    )
+
+    if expense_count:
+        average = expense / expense_count
+
+        st.info(
+            f"Average expense transaction: ₹{average:,.2f}"
+        )
+
+    if income > 0:
+        st.info(
+            f"Net savings: ₹{savings:,.2f}"
+        )
+
+else:
+    st.info("Add expenses to generate insights.")
+
+
+# =====================================
+# TRANSACTION HISTORY
+# =====================================
+
+st.divider()
+
+st.header("📋 Transaction History")
+
+if not df.empty:
+
+    selected_type = st.selectbox(
+        "Filter by Type",
+        ["All", "Income", "Expense"]
+    )
+
+    categories = sorted(
+        df["category"].dropna().unique().tolist()
+    )
+
+    selected_category = st.selectbox(
+        "Filter by Category",
+        ["All"] + categories
+    )
+
+    filtered = df.copy()
+
+    if selected_type != "All":
+        filtered = filtered[
+            filtered["type"] == selected_type
+        ]
+
+    if selected_category != "All":
+        filtered = filtered[
+            filtered["category"] == selected_category
+        ]
+
+    st.dataframe(
+        filtered,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.subheader("📥 Download Reports")
+
+    csv_data = filtered.to_csv(
+        index=False
+    ).encode("utf-8-sig")
+
+    st.download_button(
+        "Download CSV Report",
+        csv_data,
+        "finance_report.csv",
+        "text/csv"
+    )
+
+    output = BytesIO()
+
+    with pd.ExcelWriter(
+        output,
+        engine="openpyxl"
+    ) as writer:
+
+        filtered.to_excel(
+            writer,
+            sheet_name="Transactions",
+            index=False
+        )
+
+        if not category_data.empty:
+            category_data.to_excel(
+                writer,
+                sheet_name="Category Analysis",
+                index=False
+            )
+
+        if not monthly_df.empty:
+            monthly_df.to_excel(
+                writer,
+                sheet_name="Monthly Analysis",
+                index=False
+            )
+
+    st.download_button(
+        "Download Excel Report",
+        output.getvalue(),
+        "finance_report.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+else:
+    st.info("No transactions found.")
+
+
+# =====================================
+# MANAGE TRANSACTIONS
+# =====================================
+
+st.divider()
+
+st.header("🗑️ Manage Transactions")
+
+if records:
+
+    options = {
+        (
+            f"{record['id']} | "
+            f"₹{record['amount']:,.2f} | "
+            f"{record['category']} | "
+            f"{record['description']}"
+        ): record["id"]
+        for record in records
+    }
+
+    selected = st.selectbox(
+        "Select Transaction",
+        list(options.keys())
+    )
+
+    if st.button("Delete Selected Transaction"):
+        delete_transaction(options[selected])
+        st.success("Transaction deleted!")
         st.rerun()
-    
+
+    confirm = st.checkbox(
+        "I understand that all transactions "
+        "will be permanently deleted."
+    )
+
+    if st.button(
+        "Clear All Transactions",
+        disabled=not confirm
+    ):
+        clear_transactions()
+        st.success("All transactions cleared!")
+        st.rerun()
+
+else:
+    st.info("No transactions to manage.")
+
+
+# =====================================
+# FOOTER
+# =====================================
+
+st.divider()
+
+st.caption(
+    "Personal Finance Analytics Dashboard | "
+    "Python • SQLite • Pandas • Excel • Plotly • Streamlit"
+)

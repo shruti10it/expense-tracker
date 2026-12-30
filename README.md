@@ -1,120 +1,136 @@
-# 💰 Expense Tracker Dashboard
+# 💰 Personal Finance Analytics Dashboard
 
-A simple and interactive Expense Tracker Dashboard built using
-Python and Streamlit to record, analyse, and manage daily expenses.
-
-## 🌐 Live Dashboard
-
-🚀 [Click Here to Open Expense Tracker Dashboard](https://expense-tracker-w6chnvbntc9g9bqcppb9it.streamlit.app/)
+An interactive personal finance analytics application built using Python, SQLite, Pandas, Excel, Plotly and Streamlit.
 
 ## 📌 Project Overview
 
-The Expense Tracker Dashboard helps users manage their daily
-expenses, analyse spending patterns, and understand where
-their money is being spent.
+This project helps users track income, expenses, savings and monthly budgets through interactive financial dashboards.
 
-The application provides an interactive interface for
-recording expenses and visualising category-wise spending.
+It combines data processing, SQL-based analysis and data visualisation to provide insights into personal spending patterns.
+
+## 🛠️ Tech Stack
+
+- Python
+- SQLite / SQL
+- Pandas
+- Microsoft Excel
+- Plotly
+- Streamlit
+- Git & GitHub
 
 ## ✨ Features
 
-- ✅ Add new expenses
-- ✅ Select expense categories
-- ✅ Add expense descriptions
-- ✅ View total expenses
-- ✅ View total number of transactions
-- ✅ Display all expenses in a table
-- ✅ Category-wise expense analysis
-- ✅ Interactive expense bar chart
-- ✅ Delete selected expenses
-- ✅ Clear all expenses
-- ✅ Simple and user-friendly interface
+- Income and expense tracking
+- Excel and CSV data upload
+- Data validation and cleaning
+- Duplicate detection for imported transactions
+- SQLite transaction storage
+- Financial KPI dashboard
+- Category-wise expense analysis
+- Monthly income vs expense analysis
+- Budget tracking
+- Automated spending insights
+- Transaction filtering
+- Excel and CSV report downloads
+- Transaction deletion and management
 
-## 🛠 Technologies Used
+## 📊 Key Performance Indicators
 
-- Python
-- Streamlit
-- JSON
-- VS Code
-- Git & GitHub
+The dashboard calculates:
 
-## 📊 Dashboard Features
-
-### 💵 Expense Summary
-
-Displays:
-- Total expenses
-- Total number of transactions
-
-### 📈 Category-wise Expense Analysis
-
-Visualises expenses across different categories.
-
-### 📝 Expense Management
-
-Users can:
-- Add expenses
-- View recorded expenses
-- Delete selected expenses
-- Clear expense records
+- Total Income
+- Total Expenses
+- Net Savings
+- Savings Rate
+- Total Transactions
+- Monthly Budget Utilisation
 
 ## 📂 Project Structure
 
 ```text
-expense-tracker/
-│
+EXPENSE TRACKER/
 ├── dashboard.py
-├── main.py
-├── expenses.json
+├── database.py
+├── requirements.txt
 ├── README.md
-├── dashboard.jpeg
-├── expenses chart.jpeg
-└── manage expenses.jpeg
+└── .gitignore
 ```
 
 ## ⚙️ Installation
 
-### Step 1: Install Python
+1. Clone the repository.
 
-Make sure Python is installed.
-
-### Step 2: Install Streamlit
+2. Install dependencies:
 
 ```bash
-pip install streamlit
+pip install -r requirements.txt
 ```
 
-### Step 3: Run Dashboard
+3. Initialise the SQLite database:
+
+```bash
+python database.py
+```
+
+4. Run the Streamlit dashboard:
 
 ```bash
 streamlit run dashboard.py
 ```
 
-The Expense Tracker Dashboard will open in your browser.
+## 📁 Excel / CSV Dataset Format
 
-## 🎯 Project Purpose
+Required columns:
 
-The purpose of this project is to provide a simple,
-interactive, and efficient way to track daily expenses.
+- date
+- type
+- amount
+- category
+- description
 
-It helps users analyse their spending habits and
-manage their expenses effectively.
+Supported transaction types:
+
+- Income
+- Expense
+
+## 🔍 Data Analytics Workflow
+
+Excel / CSV Dataset
+→ Data Validation
+→ Pandas Processing
+→ SQLite Database
+→ SQL Aggregation
+→ Interactive Dashboard
+→ Financial Insights
+→ Downloadable Reports
+
+## 📈 Business Insights
+
+The application helps users:
+
+- Identify their highest spending categories.
+- Compare monthly income and expenses.
+- Monitor savings performance.
+- Track budget utilisation.
+- Understand spending patterns.
+
+## ⚠️ Storage Limitation
+
+The current application uses a local SQLite database.
+
+Local SQLite storage is suitable for development and demonstration, but data persistence is not guaranteed when deployed on Streamlit Community Cloud.
+
+For production use, a persistent external database is recommended.
 
 ## 🚀 Future Improvements
 
-- Monthly expense analysis
-- Income and savings tracking
-- Budget management
-- CSV/Excel report downloads
-- Advanced interactive charts
-- Improved mobile-friendly interface
+- External database integration
+- User authentication
+- Advanced forecasting
+- Multi-user financial tracking
 
 ## 👩‍💻 Author
 
 Shruti Kumari
 
-Python | SQL | Data Analytics | Streamlit
-
-## 🌐 Live Project
-
-[Expense Tracker Dashboard](https://expense-tracker-w6chnvbntc9g9bqcppb9it.streamlit.app/)
+Data Analytics | Python | SQL | Excel | Streamlit

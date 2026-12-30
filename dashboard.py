@@ -25,18 +25,102 @@ from database import (
 # =====================================
 
 st.set_page_config(
-    page_title="Personal Finance Analytics",
+    page_title="Personal Finance Analytics Pro",
     page_icon="💰",
     layout="wide"
 )
 
-initialise_database()
-
 st.title("💰 Personal Finance Analytics Dashboard")
 
 st.caption(
-    "Python | SQL | Pandas | Excel | Plotly | Streamlit"
+    "Python | PostgreSQL | Pandas | Excel | Plotly | Streamlit"
 )
+
+
+# =====================================
+# GOOGLE AUTHENTICATION
+# =====================================
+
+if not st.user.is_logged_in:
+
+    st.subheader("🔐 Welcome to Personal Finance Analytics")
+
+    st.info(
+        "Login with Google to securely manage "
+        "your income, expenses, savings and budgets."
+    )
+
+    st.button(
+        "🔐 Login with Google",
+        on_click=st.login
+    )
+
+    st.stop()
+
+
+# =====================================
+# USER IDENTITY
+# =====================================
+
+issuer = st.user.get("iss")
+subject = st.user.get("sub")
+
+if not issuer or not subject:
+
+    st.error(
+        "Unable to verify your Google identity."
+    )
+
+    st.stop()
+
+user_id = f"{issuer}|{subject}"
+
+
+# =====================================
+# SIDEBAR
+# =====================================
+
+with st.sidebar:
+
+    st.header("👤 My Account")
+
+    username = (
+        st.user.get("name")
+        or st.user.get("email")
+        or "User"
+    )
+
+    st.success(f"Welcome, {username}!")
+
+    st.write("Your personal finance dashboard")
+
+    st.divider()
+
+    st.button(
+        "🚪 Logout",
+        on_click=st.logout
+    )
+
+
+# =====================================
+# DATABASE INITIALISATION
+# =====================================
+
+try:
+
+    initialise_database()
+
+    records = get_transactions(user_id)
+
+except Exception:
+
+    st.error(
+        "Database connection failed. "
+        "Please check PostgreSQL configuration."
+    )
+
+    st.stop()
+
 
 st.info(
     "Track income, expenses, savings, budgets "
@@ -45,25 +129,29 @@ st.info(
 
 
 # =====================================
-# DATA
+# DATA PROCESSING
 # =====================================
 
-records = get_transactions()
-
-df = pd.DataFrame(records)
-
-if df.empty:
-    df = pd.DataFrame(columns=[
-        "id", "date", "type", "amount",
-        "category", "description"
-    ])
+df = pd.DataFrame(
+    records,
+    columns=[
+        "id",
+        "date",
+        "type",
+        "amount",
+        "category",
+        "description"
+    ]
+)
 
 df["amount"] = pd.to_numeric(
-    df["amount"], errors="coerce"
+    df["amount"],
+    errors="coerce"
 )
 
 df["date"] = pd.to_datetime(
-    df["date"], errors="coerce"
+    df["date"],
+    errors="coerce"
 )
 
 
@@ -73,11 +161,15 @@ df["date"] = pd.to_datetime(
 
 st.header("➕ Add New Transaction")
 
-with st.form("add_transaction_form"):
+with st.form(
+    "add_transaction_form",
+    clear_on_submit=True
+):
 
     col1, col2 = st.columns(2)
 
     with col1:
+
         transaction_type = st.selectbox(
             "Transaction Type",
             ["Expense", "Income"]
@@ -90,6 +182,7 @@ with st.form("add_transaction_form"):
         )
 
     with col2:
+
         transaction_date = st.date_input(
             "Transaction Date",
             value=date.today()
@@ -98,33 +191,54 @@ with st.form("add_transaction_form"):
         category = st.selectbox(
             "Category",
             [
-                "Food", "Travel", "Shopping",
-                "Bills", "Healthcare",
-                "Education", "Entertainment",
-                "Salary", "Freelance",
-                "Business", "Investment", "Other"
+                "Food",
+                "Travel",
+                "Shopping",
+                "Bills",
+                "Healthcare",
+                "Education",
+                "Entertainment",
+                "Salary",
+                "Freelance",
+                "Business",
+                "Investment",
+                "Other"
             ]
         )
 
-    description = st.text_input("Description")
+    description = st.text_input(
+        "Description",
+        max_chars=500
+    )
 
     submitted = st.form_submit_button(
         "Add Transaction"
     )
 
+
 if submitted:
+
     if amount <= 0:
-        st.warning("Enter an amount greater than zero.")
+
+        st.warning(
+            "Enter an amount greater than zero."
+        )
+
     else:
+
         add_transaction(
-            str(transaction_date),
+            user_id,
+            transaction_date,
             transaction_type,
             amount,
             category,
             description
         )
 
-        st.success("Transaction added successfully!")
+        st.success(
+            "Transaction added successfully!"
+        )
+
         st.rerun()
 
 
@@ -146,37 +260,56 @@ st.caption(
     "category, description"
 )
 
+
 if uploaded_file is not None:
 
     try:
+
         if uploaded_file.name.lower().endswith(".csv"):
-            uploaded_df = pd.read_csv(uploaded_file)
+
+            uploaded_df = pd.read_csv(
+                uploaded_file
+            )
+
         else:
-            uploaded_df = pd.read_excel(uploaded_file)
+
+            uploaded_df = pd.read_excel(
+                uploaded_file
+            )
 
         uploaded_df.columns = (
-            uploaded_df.columns.astype(str)
+            uploaded_df.columns
+            .astype(str)
             .str.strip()
             .str.lower()
         )
 
         required = [
-            "date", "type", "amount",
-            "category", "description"
+            "date",
+            "type",
+            "amount",
+            "category",
+            "description"
         ]
 
         missing = [
-            column for column in required
+            column
+            for column in required
             if column not in uploaded_df.columns
         ]
 
         if missing:
+
             st.error(
-                "Missing columns: " + ", ".join(missing)
+                "Missing columns: "
+                + ", ".join(missing)
             )
 
         else:
-            uploaded_df = uploaded_df[required].copy()
+
+            uploaded_df = uploaded_df[
+                required
+            ].copy()
 
             uploaded_df["date"] = pd.to_datetime(
                 uploaded_df["date"],
@@ -211,7 +344,9 @@ if uploaded_file is not None:
                 .str.strip()
             )
 
-            original_count = len(uploaded_df)
+            original_count = len(
+                uploaded_df
+            )
 
             uploaded_df = uploaded_df.dropna(
                 subset=["date", "amount"]
@@ -224,31 +359,40 @@ if uploaded_file is not None:
                 )
             ]
 
-            rejected = original_count - len(uploaded_df)
+            rejected = (
+                original_count
+                - len(uploaded_df)
+            )
 
             st.success(
-                f"{len(uploaded_df)} valid transactions found."
+                f"{len(uploaded_df)} valid "
+                "transactions found."
             )
 
             if rejected:
+
                 st.warning(
                     f"{rejected} invalid rows excluded."
                 )
 
             st.dataframe(
                 uploaded_df,
-                width="stretch"
+                use_container_width=True
             )
 
-            if st.button("Import Transactions"):
+            if st.button(
+                "Import Transactions"
+            ):
 
                 added = 0
                 duplicates = 0
 
                 for _, row in uploaded_df.iterrows():
 
-                    transaction_date = row["date"].strftime(
-                        "%Y-%m-%d"
+                    transaction_date = (
+                        row["date"].strftime(
+                            "%Y-%m-%d"
+                        )
                     )
 
                     values = [
@@ -260,10 +404,13 @@ if uploaded_file is not None:
                     ]
 
                     fingerprint = hashlib.sha256(
-                        "|".join(values).encode("utf-8")
+                        "|".join(values).encode(
+                            "utf-8"
+                        )
                     ).hexdigest()
 
                     result = add_transaction(
+                        user_id,
                         transaction_date,
                         row["type"],
                         float(row["amount"]),
@@ -273,8 +420,11 @@ if uploaded_file is not None:
                     )
 
                     if result:
+
                         added += 1
+
                     else:
+
                         duplicates += 1
 
                 st.success(
@@ -283,10 +433,15 @@ if uploaded_file is not None:
                 )
 
                 if added:
+
                     st.rerun()
 
-    except Exception as error:
-        st.error(f"File processing error: {error}")
+    except Exception:
+
+        st.error(
+            "File processing failed. "
+            "Please check your dataset format."
+        )
 
 
 # =====================================
@@ -297,15 +452,24 @@ st.divider()
 
 st.header("📊 Financial Overview")
 
-summary = get_financial_summary()
+summary = get_financial_summary(
+    user_id
+)
 
-income = summary["income"]
-expense = summary["expense"]
+income = float(
+    summary["income"]
+)
+
+expense = float(
+    summary["expense"]
+)
+
 savings = income - expense
 
 savings_rate = (
     savings / income * 100
-    if income > 0 else None
+    if income > 0
+    else None
 )
 
 col1, col2, col3, col4 = st.columns(4)
@@ -328,7 +492,8 @@ col3.metric(
 col4.metric(
     "📈 Savings Rate",
     f"{savings_rate:.1f}%"
-    if savings_rate is not None else "N/A"
+    if savings_rate is not None
+    else "N/A"
 )
 
 st.metric(
@@ -343,17 +508,24 @@ st.metric(
 
 st.divider()
 
-st.header("📊 Category-wise Expense Analysis")
+st.header(
+    "📊 Category-wise Expense Analysis"
+)
 
 category_data = pd.DataFrame(
-    get_category_summary()
+    get_category_summary(user_id)
 )
 
 if not category_data.empty:
 
+    category_data["total"] = pd.to_numeric(
+        category_data["total"]
+    )
+
     col1, col2 = st.columns(2)
 
     with col1:
+
         fig = px.bar(
             category_data,
             x="category",
@@ -368,10 +540,11 @@ if not category_data.empty:
 
         st.plotly_chart(
             fig,
-            width="stretch"
+            use_container_width=True
         )
 
     with col2:
+
         fig = px.pie(
             category_data,
             names="category",
@@ -382,11 +555,14 @@ if not category_data.empty:
 
         st.plotly_chart(
             fig,
-            width="stretch"
+            use_container_width=True
         )
 
 else:
-    st.info("No expense data available.")
+
+    st.info(
+        "No expense data available."
+    )
 
 
 # =====================================
@@ -395,13 +571,19 @@ else:
 
 st.divider()
 
-st.header("📅 Monthly Income vs Expense Analysis")
+st.header(
+    "📅 Monthly Income vs Expense Analysis"
+)
 
 monthly_df = pd.DataFrame(
-    get_monthly_summary()
+    get_monthly_summary(user_id)
 )
 
 if not monthly_df.empty:
+
+    monthly_df["total"] = pd.to_numeric(
+        monthly_df["total"]
+    )
 
     fig = px.bar(
         monthly_df,
@@ -418,39 +600,64 @@ if not monthly_df.empty:
 
     st.plotly_chart(
         fig,
-        width="stretch"
+        use_container_width=True
     )
 
 else:
+
     st.info(
-        "Add dated transactions to view monthly trends."
+        "Add transactions to view monthly trends."
     )
 
 
 # =====================================
-# BUDGET ANALYSIS
+# MONTHLY BUDGET
 # =====================================
 
 st.divider()
 
 st.header("🎯 Monthly Budget Tracking")
 
-current_month = date.today().strftime("%Y-%m")
-
-budget = st.number_input(
-    "Monthly Budget (₹)",
-    min_value=0.0,
-    value=float(get_budget(current_month)),
-    step=500.0
+current_month = date.today().strftime(
+    "%Y-%m"
 )
 
-if st.button("Save Budget"):
-    set_budget(current_month, budget)
-    st.success("Budget saved!")
+with st.form("budget_form"):
+
+    budget = st.number_input(
+        "Monthly Budget (₹)",
+        min_value=0.0,
+        value=float(
+            get_budget(
+                user_id,
+                current_month
+            )
+        ),
+        step=500.0
+    )
+
+    save_budget = st.form_submit_button(
+        "Save Budget"
+    )
+
+
+if save_budget:
+
+    set_budget(
+        user_id,
+        current_month,
+        budget
+    )
+
+    st.success(
+        "Budget saved successfully!"
+    )
+
 
 monthly_expense = 0.0
 
 if not df.empty:
+
     current_df = df[
         (df["type"] == "Expense")
         & (
@@ -459,33 +666,51 @@ if not df.empty:
         )
     ]
 
-    monthly_expense = current_df["amount"].sum()
+    monthly_expense = float(
+        current_df["amount"].sum()
+    )
+
 
 st.metric(
     "Current Month Expenses",
     f"₹{monthly_expense:,.2f}"
 )
 
+
 if budget > 0:
 
     usage = monthly_expense / budget
 
-    st.progress(min(float(usage), 1.0))
+    st.progress(
+        min(float(usage), 1.0)
+    )
 
-    st.write(f"Budget Used: {usage * 100:.1f}%")
+    st.write(
+        f"Budget Used: {usage * 100:.1f}%"
+    )
 
     if usage > 1:
-        st.error("Monthly budget exceeded!")
+
+        st.error(
+            "Monthly budget exceeded!"
+        )
 
     elif usage >= 0.8:
-        st.warning("You have used at least 80% of your budget.")
+
+        st.warning(
+            "You have used at least "
+            "80% of your monthly budget."
+        )
 
     else:
-        st.success("Spending is within budget.")
+
+        st.success(
+            "Spending is within budget."
+        )
 
 
 # =====================================
-# AUTOMATED INSIGHTS
+# AUTOMATED SPENDING INSIGHTS
 # =====================================
 
 st.divider()
@@ -496,10 +721,14 @@ if not category_data.empty and expense > 0:
 
     top = category_data.iloc[0]
 
-    percentage = top["total"] / expense * 100
+    percentage = (
+        float(top["total"])
+        / expense * 100
+    )
 
     st.info(
-        f"Highest spending category: {top['category']}"
+        f"Highest spending category: "
+        f"{top['category']}"
     )
 
     st.info(
@@ -512,19 +741,27 @@ if not category_data.empty and expense > 0:
     )
 
     if expense_count:
-        average = expense / expense_count
+
+        average = (
+            expense / expense_count
+        )
 
         st.info(
-            f"Average expense transaction: ₹{average:,.2f}"
+            f"Average expense transaction: "
+            f"₹{average:,.2f}"
         )
 
     if income > 0:
+
         st.info(
             f"Net savings: ₹{savings:,.2f}"
         )
 
 else:
-    st.info("Add expenses to generate insights.")
+
+    st.info(
+        "Add expenses to generate insights."
+    )
 
 
 # =====================================
@@ -543,7 +780,10 @@ if not df.empty:
     )
 
     categories = sorted(
-        df["category"].dropna().unique().tolist()
+        df["category"]
+        .dropna()
+        .unique()
+        .tolist()
     )
 
     selected_category = st.selectbox(
@@ -554,18 +794,22 @@ if not df.empty:
     filtered = df.copy()
 
     if selected_type != "All":
+
         filtered = filtered[
-            filtered["type"] == selected_type
+            filtered["type"]
+            == selected_type
         ]
 
     if selected_category != "All":
+
         filtered = filtered[
-            filtered["category"] == selected_category
+            filtered["category"]
+            == selected_category
         ]
 
     st.dataframe(
         filtered,
-        width="stretch",
+        use_container_width=True,
         hide_index=True
     )
 
@@ -596,6 +840,7 @@ if not df.empty:
         )
 
         if not category_data.empty:
+
             category_data.to_excel(
                 writer,
                 sheet_name="Category Analysis",
@@ -603,6 +848,7 @@ if not df.empty:
             )
 
         if not monthly_df.empty:
+
             monthly_df.to_excel(
                 writer,
                 sheet_name="Monthly Analysis",
@@ -617,7 +863,10 @@ if not df.empty:
     )
 
 else:
-    st.info("No transactions found.")
+
+    st.info(
+        "No transactions found."
+    )
 
 
 # =====================================
@@ -633,7 +882,7 @@ if records:
     options = {
         (
             f"{record['id']} | "
-            f"₹{record['amount']:,.2f} | "
+            f"₹{float(record['amount']):,.2f} | "
             f"{record['category']} | "
             f"{record['description']}"
         ): record["id"]
@@ -645,26 +894,46 @@ if records:
         list(options.keys())
     )
 
-    if st.button("Delete Selected Transaction"):
-        delete_transaction(options[selected])
-        st.success("Transaction deleted!")
+    if st.button(
+        "Delete Selected Transaction"
+    ):
+
+        delete_transaction(
+            user_id,
+            options[selected]
+        )
+
+        st.success(
+            "Transaction deleted!"
+        )
+
         st.rerun()
 
     confirm = st.checkbox(
-        "I understand that all transactions "
+        "I understand that all my transactions "
         "will be permanently deleted."
     )
 
     if st.button(
-        "Clear All Transactions",
+        "Clear All My Transactions",
         disabled=not confirm
     ):
-        clear_transactions()
-        st.success("All transactions cleared!")
+
+        clear_transactions(
+            user_id
+        )
+
+        st.success(
+            "All your transactions cleared!"
+        )
+
         st.rerun()
 
 else:
-    st.info("No transactions to manage.")
+
+    st.info(
+        "No transactions to manage."
+    )
 
 
 # =====================================
@@ -674,6 +943,7 @@ else:
 st.divider()
 
 st.caption(
-    "Personal Finance Analytics Dashboard | "
-    "Python • SQLite • Pandas • Excel • Plotly • Streamlit"
+    "Personal Finance Analytics Pro | "
+    "Python • PostgreSQL • Pandas • "
+    "Excel • Plotly • Streamlit"
 )

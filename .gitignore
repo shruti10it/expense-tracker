@@ -1,0 +1,28 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.venv/
+
+# Local database
+finance.db
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Personal financial data
+expenses.json
+finance_report.xlsx
+finance_report.csv
+test_finance_data.xlsx
+
+# Environment variables
+.env
+.streamlit/secrets.toml
+
+# Temporary files
+*.tmp
+.DS_Store
